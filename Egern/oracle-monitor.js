@@ -294,6 +294,16 @@ export default async function (ctx) {
       throw new Error("本月上传数据无效");
     }
 
+    // 本月全网卡下载 / 合计（与面板「VPS 全网卡本月流量」同一份数据，每月 1 号清零）
+    const monthRxRaw = Number(t.month_rx);
+    const monthRx = Number.isFinite(monthRxRaw) && monthRxRaw >= 0 ? monthRxRaw : null;
+    const monthTotalRaw = Number(t.month_total);
+    const monthTotal = Number.isFinite(monthTotalRaw) && monthTotalRaw >= 0
+      ? monthTotalRaw
+      : (monthRx === null ? null : monthTx + monthRx);
+    const mb = (v) => v === null ? "--" : shortBytes(v);
+    const monthLabel = `${Number(currentMonth.slice(5, 7))} 月`;
+
     // 本月出站额度
     const remaining = Math.max(0, MONTHLY_LIMIT - monthTx);
     const usedPercent = Math.min(100, monthTx / MONTHLY_LIMIT * 100);
@@ -398,10 +408,10 @@ export default async function (ctx) {
       R("剩余", shortBytes(remaining), quotaColor)
     ]);
 
-    const totalBlock = S("全网卡累计", [
-      R("↑ TX", shortBytes(totalTx), C.green),
-      R("↓ RX", shortBytes(totalRx), C.blue),
-      R("合计", shortBytes(totalTraffic))
+    const totalBlock = S(`本月流量 · ${monthLabel}`, [
+      R("↑ 上传", shortBytes(monthTx), C.green),
+      R("↓ 下载", mb(monthRx), C.blue),
+      R("合计", mb(monthTotal))
     ]);
 
     const eventBlock = S("最近异常", [
@@ -476,7 +486,7 @@ export default async function (ctx) {
       return widget([header(TITLE, statusText, statusColor), top]);
     }
 
-    // 流量：今日 + 本月额度 + 累计
+    // 流量：今日 + 本月额度 + 本月流量
     if (VIEW === "traffic") {
       if (small) {
         return widget([
@@ -486,7 +496,7 @@ export default async function (ctx) {
             R("本月出站", shortBytes(monthTx)),
             BAR(usedPercent, quotaColor),
             R("剩余", shortBytes(remaining), quotaColor),
-            R("累计", shortBytes(totalTraffic))
+            R("本月合计", mb(monthTotal))
           ], 4)
         ]);
       }
@@ -554,7 +564,7 @@ export default async function (ctx) {
 
     // 大尺寸：流量 + 在线 IP（不重复中尺寸的系统、节点信息）
     // 在线 IP 区约有 9 行空间（实测 2 个 IP 时下方还空约 7.5 行）；
-    // IP 少时用「全网卡累计」「最近异常」补空，IP 多了自动让位
+    // IP 少时用「本月流量」「最近异常」补空，IP 多了自动让位
     const IP_BUDGET = 9;
     const ipLines = ipItems(ipRowsFor(Math.max(3, IP_BUDGET - 1 - warns.length - (alertMsg ? 1 : 0))), true);
     const free = IP_BUDGET - ipLines.length;
@@ -564,7 +574,7 @@ export default async function (ctx) {
       extra.push(TWO(totalBlock, eventBlock));
     } else if (free >= 3) {
       extra.push(COL([
-        R("累计 ↑ / ↓", `${shortBytes(totalTx)} / ${shortBytes(totalRx)}`),
+        R("本月 ↑ / ↓", `${shortBytes(monthTx)} / ${mb(monthRx)}`),
         R("最近异常", eventText || "暂无", eventText ? C.orange : C.gray)
       ], 3));
     }
