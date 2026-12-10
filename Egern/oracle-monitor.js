@@ -564,19 +564,17 @@ export default async function (ctx) {
 
     // 大尺寸：流量 + 在线 IP（不重复中尺寸的系统、节点信息）
     // 在线 IP 区约有 9 行空间（实测 2 个 IP 时下方还空约 7.5 行）；
-    // IP 少时用「本月流量」「最近异常」补空，IP 多了自动让位
+    // IP 少时用「最近异常」补空，IP 多了自动让位
+    // 不再显示「本月流量」：上传与「本月出站」重复，下载不计额度
     const IP_BUDGET = 9;
     const ipLines = ipItems(ipRowsFor(Math.max(3, IP_BUDGET - 1 - warns.length - (alertMsg ? 1 : 0))), true);
     const free = IP_BUDGET - ipLines.length;
     const extra = [];
 
-    if (free >= 5) {
-      extra.push(TWO(totalBlock, eventBlock));
-    } else if (free >= 3) {
-      extra.push(COL([
-        R("本月 ↑ / ↓", `${shortBytes(monthTx)} / ${mb(monthRx)}`),
-        R("最近异常", eventText || "暂无", eventText ? C.orange : C.gray)
-      ], 3));
+    if (free >= 3) {
+      extra.push(eventBlock);
+    } else if (free >= 1) {
+      extra.push(R("最近异常", eventText || "暂无", eventText ? C.orange : C.gray));
     }
 
     return widget([
